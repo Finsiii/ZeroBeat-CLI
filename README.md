@@ -1,43 +1,136 @@
+
+<div align="center">
+
+<pre>
+  ███████╗███████╗██████╗  ██████╗
+  ╚══███╔╝██╔════╝██╔══██╗██╔═══██╗
+    ███╔╝ █████╗  ██████╔╝██║   ██║
+   ███╔╝  ██╔══╝  ██╔══██╗██║   ██║
+  ███████╗███████╗██║  ██║╚██████╔╝
+  ╚══════╝╚══════╝╚═╝  ╚═╝ ╚═════╝
+            B E A T  /  C L I
+</pre>
+
 # ZeroBeat CLI
 
-ZeroBeat CLI is a Linux-first music player for the terminal. It combines a
-TUI, a small per-user daemon, native audio playback, and a local library.
+**Your music. Your terminal. Zero distractions.**
+
+A native, lightweight music player for the terminal.
+Built for people who prefer keyboards over clicks.
+
+<br/>
+
+[![Release](https://img.shields.io/github/v/release/Finsiii/ZeroBeat-CLI?style=flat-square&color=white&label=release)](https://github.com/Finsiii/ZeroBeat-CLI/releases/latest)
+[![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![Linux](https://img.shields.io/badge/Linux-181717?style=flat-square&logo=linux&logoColor=white)](#platform-support)
+[![Windows](https://img.shields.io/badge/Windows-x64-181717?style=flat-square)](#platform-support)
+[![License](https://img.shields.io/badge/license-MPL--2.0-181717?style=flat-square)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Finsiii/ZeroBeat-CLI?style=flat-square&color=white)](https://github.com/Finsiii/ZeroBeat-CLI/stargazers)
+
+<br/>
+
+[Website](https://music.zerobits.tech) ·
+[Download](https://github.com/Finsiii/ZeroBeat-CLI/releases/latest) ·
+[Installation](#installation) ·
+[Keybindings](#keybindings) ·
+[Performance](#performance)
+
+</div>
+
+---
+
+## Music, without the overhead.
+
+ZeroBeat CLI brings the essential music listening
+experience into your terminal.
+
+Search, stream, discover, organize, and download music
+through a keyboard-driven interface backed by a native
+audio engine and a lightweight per-user daemon.
+
+No browser tabs. No Electron shell.
+Just you, your terminal, and your music.
+
+| Idle memory | Playback memory | Idle CPU |
+| :---: | :---: | :---: |
+| **37.2 MiB** | **49.9 MiB** | **1.7%** |
+
+<sub>
+Reference measurements from a single Arch Linux system.
+See <a href="#performance">Performance</a> for methodology.
+</sub>
 
 ## Features
 
-- Home, search, library, downloads, queue, lyrics, and settings views.
-- Streamed playback with prebuffering, seek, volume, mute, shuffle, repeat,
-  and equal-power crossfade.
-- Radio queue generation, likes, recent plays, lyrics cache, and offline
-  downloads.
-- Guest-first local use; account login and sync are not included in this
-  release.
-- Per-device signed API requests without embedded static API secrets.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-ZeroBeat Native DJ remains exclusive to the Android app. The Linux CLI uses
-the lightweight native playback and crossfade engine.
+### Native Playback
 
-Official prebuilt targets:
+- Native audio processing
+- Buffered network streaming
+- Equal-power crossfade
+- Playback seeking
+- Volume and mute controls
+- Shuffle and repeat modes
 
-- Debian 12 and 13 on x86_64 and ARM64, including matching Chromebook Linux
-  Development Environments (Crostini).
-- Ubuntu 24.04 on x86_64 and ARM64.
-- Arch Linux on x86_64 with FFmpeg 8 or 9.
-- Windows x64 (native MSVC build).
+</td>
+<td width="50%" valign="top">
 
-ChromeOS itself is not targeted directly; run ZeroBeat inside the Chromebook
-Linux environment. macOS, 32-bit Linux, and other distributions are not
-official release targets yet.
+### Music Discovery
 
-## Quick install
+- Catalog search
+- Continuous radio queues
+- Personalized local library
+- Liked tracks
+- Listening history
+- Queue management
 
-The installer is user-scoped, verifies the release archive and SHA-256
-checksum, and never invokes `sudo`. Download it to a temporary file and run
-that file; do not pipe a network response into a shell. No pager or inspection
-utility is required:
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Offline Experience
+
+- Local music downloads
+- Cached lyrics
+- Persistent library
+- Local SQLite storage
+- Account-free listening
+
+</td>
+<td width="50%" valign="top">
+
+### Terminal First
+
+- Keyboard-driven navigation
+- Ratatui interface
+- Lightweight background daemon
+- Native platform binaries
+- Per-user installation
+
+</td>
+</tr>
+</table>
+
+## Installation
+
+ZeroBeat provides precompiled binaries for supported
+Linux distributions and Windows x64.
+
+The official installers verify release checksums and
+install into user-owned directories without requiring
+administrator privileges.
+
+### Linux
+
+Download the installer, then execute the local file.
+
+**Bash / Zsh**
 
 ```bash
-# Bash or Zsh
 installer=$(mktemp)
 curl --proto '=https' --tlsv1.2 -fsSL \
   https://raw.githubusercontent.com/Finsiii/ZeroBeat-CLI/main/install.sh \
@@ -46,81 +139,61 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   rm -f "$installer"
 ```
 
-```fish
-# Fish
-set installer (mktemp)
-curl --proto '=https' --tlsv1.2 -fsSL \
-  https://raw.githubusercontent.com/Finsiii/ZeroBeat-CLI/main/install.sh \
-  -o "$installer"
-and sh "$installer"
-and rm -f "$installer"
-```
-
-The command does not require `less` or another pager. It needs `curl`,
-`binutils` (for `readelf`), and the normal media runtime libraries. On a fresh
-Debian, Ubuntu, or Chromebook Linux environment, install them once with:
-
-```bash
-sudo apt-get update
-sudo apt-get install --yes curl ca-certificates binutils ffmpeg \
-  libsqlite3-0 libasound2 libpulse0 libpipewire-0.3-0
-```
-
-The installer selects the archive for the detected distribution, version, and
-CPU architecture. Arch Linux also selects the matching FFmpeg 8 or FFmpeg 9
-build. Unsupported targets are rejected before anything is installed. The
-installer requires a writable absolute `PREFIX`; by default it uses
-`$HOME/.local`.
-
-On a Chromebook, enable **Linux development environment**, open its Terminal,
-and run the same command above. Debian 12/13 Crostini containers are supported
-on both Intel/AMD and ARM64 Chromebooks. Existing containers may need their
-normal system packages updated before installing ZeroBeat.
-
-Add the default bin directory to Bash or Zsh and start the player:
+Add ZeroBeat to your current shell path:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 zerobeat-cli
 ```
 
-For Fish:
+<details>
+<summary>Fish shell</summary>
 
 ```fish
+set installer (mktemp)
+curl --proto '=https' --tlsv1.2 -fsSL \
+  https://raw.githubusercontent.com/Finsiii/ZeroBeat-CLI/main/install.sh \
+  -o "$installer"
+and sh "$installer"
+and rm -f "$installer"
+
 fish_add_path $HOME/.local/bin
 zerobeat-cli
 ```
 
-The TUI starts `zerobeatd` automatically for the current user. For a specific
-release, set `VERSION=vX.Y.Z`; for another destination, set an absolute
-`PREFIX`, for example `PREFIX="$HOME/.local"`.
+</details>
 
-An existing installation created by this installer can be updated safely:
-the manifest and both executable hashes are checked before replacement, and a
-failed pair update is rolled back. An unmanifested existing binary is never
-overwritten. To uninstall, run:
+<details>
+<summary>Debian, Ubuntu and Chromebook dependencies</summary>
 
 ```bash
-PREFIX="$HOME/.local" sh ./install.sh --uninstall
+sudo apt-get update
+sudo apt-get install --yes \
+  curl ca-certificates binutils ffmpeg \
+  libsqlite3-0 libasound2 libpulse0 libpipewire-0.3-0
 ```
 
-Uninstall removes only the two verified executables and the install manifest;
-it preserves the database, downloads, identity, and other user data. It
-refuses to remove files that are missing, modified, unowned, or symlinks.
+System dependencies may require administrator privileges.
+The ZeroBeat installer itself does not invoke sudo.
 
-## Windows x64 install
+For Chromebook devices, enable the Linux Development
+Environment and install ZeroBeat inside the Linux terminal.
 
-Open PowerShell and download the installer to a temporary file before running
-it. The installer downloads `zerobeat-windows-x86_64.zip` over HTTPS, verifies
-its SHA-256 checksum, and installs per-user by default; no administrator
-access is required:
+</details>
+
+### Windows
+
+Run the following commands in PowerShell:
 
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
 $installer = Join-Path $env:TEMP 'zerobeat-install.ps1'
+
 Invoke-WebRequest -UseBasicParsing `
   -Uri 'https://raw.githubusercontent.com/Finsiii/ZeroBeat-CLI/main/install.ps1' `
   -OutFile $installer
+
 try {
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
 } finally {
@@ -128,236 +201,602 @@ try {
 }
 ```
 
-The default prefix is `$env:LOCALAPPDATA\Programs\ZeroBeat`, and it is added
-to the per-user `PATH`; open a new terminal after installation and run:
+Open a new terminal and launch:
 
 ```powershell
 zerobeat-cli.exe
 ```
 
-Install a specific release or choose another user-writable prefix with
-`-Version vX.Y.Z` and `-Prefix C:\path\to\ZeroBeat`. Use `-NoPath` to skip the
-per-user `PATH` update. To uninstall, run the downloaded script with
-`-Uninstall -Prefix $env:LOCALAPPDATA\Programs\ZeroBeat`; modified or
-unmanifested files are never removed, and user data is preserved.
+The default installation directory is:
 
-For manual verification, download the archive and its checksum from the
-release page, then run:
-
-```powershell
-$version = 'v0.1.6'
-$base = "https://github.com/Finsiii/ZeroBeat-CLI/releases/download/$version"
-$archive = 'zerobeat-windows-x86_64.zip'
-Invoke-WebRequest -UseBasicParsing "$base/$archive" -OutFile $archive
-Invoke-WebRequest -UseBasicParsing "$base/$archive.sha256" -OutFile "$archive.sha256"
-$expected = (Get-Content "$archive.sha256").Trim().Split()[0].ToLowerInvariant()
-$actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
-if ($expected -ne $actual) { throw 'archive SHA-256 verification failed' }
-Expand-Archive -LiteralPath $archive -DestinationPath .\zerobeat -Force
+```text
+%LOCALAPPDATA%\Programs\ZeroBeat
 ```
 
-Optionally verify GitHub build provenance with GitHub CLI:
+### Platform Support
 
-```powershell
-gh attestation verify $archive --repo Finsiii/ZeroBeat-CLI
-```
+| Platform | x86_64 | ARM64 |
+| :--- | :---: | :---: |
+| Debian 12 | Yes | Yes |
+| Debian 13 | Yes | Yes |
+| Ubuntu 24.04 | Yes | Yes |
+| Arch Linux — FFmpeg 8/9 | Yes | — |
+| Chromebook — Debian Crostini | Yes | Yes |
+| Windows — MSVC | Yes | — |
+| macOS | — | — |
 
-## Manual release installation
+Other distributions and architectures are not currently
+official prebuilt targets.
 
-Download the platform-specific archive and checksum for v0.1.6, then verify
-before extracting. Choose exactly one archive name:
+ChromeOS is supported through its Linux environment,
+not as a native ChromeOS application.
+
+### Manual Installation
+
+Precompiled archives and their SHA-256 checksums are
+available on the releases page.
+
+<div align="center">
+
+[![Download ZeroBeat](https://img.shields.io/badge/DOWNLOAD-ZEROBEAT-ffffff?style=for-the-badge&logo=github&logoColor=black)](https://github.com/Finsiii/ZeroBeat-CLI/releases/latest)
+
+</div>
+
+<details>
+<summary>Linux release archives</summary>
+
+| Target | Archive |
+| :--- | :--- |
+| Ubuntu 24.04 x64 | `zerobeat-linux-x86_64.tar.gz` |
+| Ubuntu 24.04 ARM64 | `zerobeat-linux-ubuntu24-aarch64.tar.gz` |
+| Debian 12 x64 | `zerobeat-linux-debian12-x86_64.tar.gz` |
+| Debian 12 ARM64 | `zerobeat-linux-debian12-aarch64.tar.gz` |
+| Debian 13 x64 | `zerobeat-linux-debian13-x86_64.tar.gz` |
+| Debian 13 ARM64 | `zerobeat-linux-debian13-aarch64.tar.gz` |
+| Arch FFmpeg 8 | `zerobeat-linux-arch-ffmpeg8-x86_64.tar.gz` |
+| Arch FFmpeg 9 | `zerobeat-linux-arch-ffmpeg9-x86_64.tar.gz` |
+
+Download the appropriate archive and its matching
+`.sha256` file into the same directory.
+
+For example, on Ubuntu 24.04 x86_64:
 
 ```bash
-version=v0.1.6
-base="https://github.com/Finsiii/ZeroBeat-CLI/releases/download/$version"
-mkdir -p "$HOME/tmp/zerobeat-$version"
-cd "$HOME/tmp/zerobeat-$version"
-# Ubuntu 24.04 x86_64:
 archive=zerobeat-linux-x86_64.tar.gz
-# Ubuntu 24.04 ARM64:
-# archive=zerobeat-linux-ubuntu24-aarch64.tar.gz
-# Debian 12 x86_64 / ARM64:
-# archive=zerobeat-linux-debian12-x86_64.tar.gz
-# archive=zerobeat-linux-debian12-aarch64.tar.gz
-# Debian 13 x86_64 / ARM64:
-# archive=zerobeat-linux-debian13-x86_64.tar.gz
-# archive=zerobeat-linux-debian13-aarch64.tar.gz
-# Arch Linux with FFmpeg 8:
-# archive=zerobeat-linux-arch-ffmpeg8-x86_64.tar.gz
-# Arch Linux with FFmpeg 9:
-# archive=zerobeat-linux-arch-ffmpeg9-x86_64.tar.gz
-checksum="$archive.sha256"
-curl --proto '=https' --tlsv1.2 -fLO "$base/$archive"
-curl --proto '=https' --tlsv1.2 -fLO "$base/$checksum"
-sha256sum -c "$checksum"
+
+sha256sum -c "$archive.sha256" &&
+tar -xzf "$archive" &&
+install -Dm755 zerobeat-cli "$HOME/.local/bin/zerobeat-cli" &&
+install -Dm755 zerobeatd "$HOME/.local/bin/zerobeatd"
 ```
 
-Optionally verify GitHub's build provenance with GitHub CLI:
+Optionally verify GitHub build provenance:
 
 ```bash
 gh attestation verify "$archive" \
   --repo Finsiii/ZeroBeat-CLI
 ```
 
-```bash
-tar -xzf "$archive"
-install -Dm755 zerobeat-cli "$HOME/.local/bin/zerobeat-cli"
-install -Dm755 zerobeatd "$HOME/.local/bin/zerobeatd"
-export PATH="$HOME/.local/bin:$PATH"
-zerobeat-cli
+</details>
+
+<details>
+<summary>Windows release archive</summary>
+
+Download `zerobeat-windows-x86_64.zip` and its matching
+SHA-256 checksum from the same release.
+
+```powershell
+$archive = 'zerobeat-windows-x86_64.zip'
+$expected = (Get-Content "$archive.sha256").Trim().Split()[0].ToLowerInvariant()
+$actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+
+if ($expected -ne $actual) {
+    throw 'Archive SHA-256 verification failed'
+}
+
+Expand-Archive -LiteralPath $archive -DestinationPath .\zerobeat
 ```
 
-## Build from source
+</details>
 
-The native audio build needs a C++20 compiler, `pkg-config`, SQLite, curl,
-FFmpeg (`avformat`, `avcodec`, `avutil`, and `swresample`), and an audio
-backend. The repository pins Rust toolchain 1.96.0.
+## Keybindings
 
-Debian 12/13, including Chromebook Linux environments:
+Everything you need is a keystroke away.
 
-```bash
-sudo apt-get update
-sudo apt-get install --yes \
-  build-essential pkg-config curl \
-  libsqlite3-dev libcurl4-openssl-dev \
-  libavformat-dev libavcodec-dev libavutil-dev libswresample-dev \
-  libasound2-dev libpulse-dev libpipewire-0.3-dev
+### Navigation
+
+| Key | Action |
+| :---: | :--- |
+| <kbd>1</kbd> | Library |
+| <kbd>2</kbd> | Recently played |
+| <kbd>3</kbd> | Downloads |
+| <kbd>4</kbd> | Home |
+| <kbd>5</kbd> | Search |
+| <kbd>6</kbd> | Queue |
+| <kbd>7</kbd> | Lyrics |
+| <kbd>8</kbd> | Settings |
+| <kbd>/</kbd> | Focus search |
+| <kbd>q</kbd> | Quit |
+
+### Playback
+
+| Key | Action |
+| :---: | :--- |
+| <kbd>Space</kbd> | Play / Pause |
+| <kbd>p</kbd> | Previous track |
+| <kbd>n</kbd> | Next track |
+| <kbd>←</kbd> / <kbd>→</kbd> | Seek backward / forward |
+| <kbd>-</kbd> / <kbd>+</kbd> | Adjust volume |
+| <kbd>m</kbd> | Toggle mute |
+| <kbd>s</kbd> | Toggle shuffle |
+| <kbd>r</kbd> | Cycle repeat mode |
+
+### Library & Queue
+
+| Key | Action |
+| :---: | :--- |
+| <kbd>↑</kbd> / <kbd>k</kbd> | Select previous |
+| <kbd>↓</kbd> / <kbd>j</kbd> | Select next |
+| <kbd>Enter</kbd> | Play selected track |
+| <kbd>a</kbd> | Add to queue |
+| <kbd>l</kbd> | Like track |
+| <kbd>d</kbd> | Download track |
+| <kbd>y</kbd> | Open lyrics |
+| <kbd>u</kbd> | Open queue |
+| <kbd>x</kbd> | Clear queue |
+
+### Audio Settings
+
+| Key | Action |
+| :---: | :--- |
+| <kbd>[</kbd> | Decrease crossfade |
+| <kbd>]</kbd> | Increase crossfade |
+
+Crossfade adjustment is available in Settings.
+
+## Under the Hood
+
+ZeroBeat separates the terminal interface from its
+playback responsibilities through a dedicated daemon.
+
+The interface remains focused on interaction while
+the daemon manages audio-related operations and state.
+
+```mermaid
+flowchart TD
+    USER["Keyboard Input"] --> TUI["ZeroBeat TUI"]
+    TUI <-->|"Local IPC"| DAEMON["zerobeatd"]
+
+    DAEMON --> ENGINE["Native Audio Engine"]
+    DAEMON <--> API["ZeroBeat API"]
+    DAEMON <--> DB[("SQLite")]
+    DAEMON <--> CACHE["Local Media & Lyrics"]
+
+    ENGINE --> FFMPEG["FFmpeg"]
+    FFMPEG --> OUTPUT["Platform Audio Output"]
+
+    classDef primary fill:#18181b,stroke:#71717a,color:#fafafa
+    classDef secondary fill:#27272a,stroke:#52525b,color:#e4e4e7
+
+    class TUI,DAEMON,ENGINE primary
+    class USER,API,DB,CACHE,FFMPEG,OUTPUT secondary
 ```
 
-Ubuntu 24.04:
+### Technology Stack
 
-```bash
-sudo apt-get update
-sudo apt-get install --yes \
-  build-essential pkg-config curl \
-  libsqlite3-dev libcurl4-openssl-dev \
-  libavformat-dev libavcodec-dev libavutil-dev libswresample-dev \
-  libasound2-dev libpulse-dev libpipewire-0.3-dev
+| Component | Technology |
+| :--- | :--- |
+| Core | Rust |
+| Native audio | C++20 |
+| Terminal interface | Ratatui |
+| Media processing | FFmpeg |
+| Local persistence | SQLite |
+| Networking | curl |
+| Linux audio | ALSA / PulseAudio / PipeWire |
+| Build system | Cargo workspace |
+| Distribution | Platform-specific release archives |
+
+### Executables
+
+| Binary | Responsibility |
+| :--- | :--- |
+| `zerobeat-cli` | Interactive terminal interface |
+| `zerobeatd` | Background playback and service daemon |
+
+Both executables are installed together.
+The interface launches the daemon automatically.
+
+## Performance
+
+ZeroBeat is designed to keep resource consumption
+low without sacrificing the native playback experience.
+
+### Reference Benchmark
+
+| Scenario | Mean RSS | Peak RSS | Mean CPU | Peak CPU |
+| :--- | ---: | ---: | ---: | ---: |
+| Idle | 37.2 MiB | 37.2 MiB | 1.7% | 2.9% |
+| Muted playback | 49.9 MiB | 59.2 MiB | 3.2% | 6.8% |
+
+**Combined mean memory usage**
+
+```text
+Idle             37.2 MiB
+███████████████░░░░░░░░░░
+
+Muted playback   49.9 MiB
+████████████████████░░░░░
 ```
 
-Arch Linux:
+<details>
+<summary>Benchmark environment and methodology</summary>
 
-```bash
-sudo pacman -S --needed base-devel pkgconf curl sqlite ffmpeg \
-  alsa-lib libpulse pipewire
-```
+| Property | Value |
+| :--- | :--- |
+| Measurement date | 2026-08-25 |
+| Distribution | Arch Linux |
+| Kernel | 7.0.11-zen1-1-zen |
+| Processor | Intel Core i5-12450H |
+| Logical CPUs | 12 |
+| Terminal | 80 × 24 |
+| Build | Cargo release, locked workspace |
+| Idle duration | 31.030 seconds |
+| Playback duration | 61.830 seconds |
 
-Build and install both release siblings from the locked workspace:
+Memory values combine the TUI and daemon processes.
 
-```bash
-rustup toolchain install 1.96.0 --profile minimal
-rustup component add --toolchain 1.96.0 rustfmt clippy
-rustup default 1.96.0
-cargo build --workspace --release --locked
-install -Dm755 target/release/zerobeat-cli "$HOME/.local/bin/zerobeat-cli"
-install -Dm755 target/release/zerobeatd "$HOME/.local/bin/zerobeatd"
-export PATH="$HOME/.local/bin:$PATH"
-zerobeat-cli
-```
+CPU utilization is expressed relative to a single
+logical core, where 100% represents one core.
 
-## Controls
+The playback test used a network-streamed track,
+with playback muted before sampling began.
 
-`1` Library · `2` Recently played · `3` Downloads · `4` Home · `5` Search ·
-`6` Queue · `7` Lyrics · `8` Settings. `/` focuses search. In a list,
-`↑`/`↓` or `j`/`k` select; `Enter` plays; `a` queues; `l` likes; and `d`
-downloads.
+These measurements describe one reference environment,
+not guaranteed performance on every system.
 
-`Space` pauses/resumes, `p`/`n` go previous/next, `s` toggles shuffle, `r`
-cycles repeat, `m` toggles mute, `-`/`+` change volume, and `←`/`→` seek.
-`y` opens lyrics, `u` opens the queue, `x` clears the queue, and `q` quits.
-In Settings, press the literal `[` to decrease crossfade and literal `]` to
-increase it.
+</details>
 
-## Guest mode, network, and local state
+### Run Your Own Benchmark
 
-The first run is Guest mode: playback, search, library, downloads, and lyrics
-are available without an account. Catalog search and stream resolution use
-the configured ZeroBeat API. The default endpoint is
-`https://api.zerobits.tech/music`; override it with `ZEROBEAT_API_URL` when
-needed. Uncached search and streaming need network access; downloaded tracks
-and cached local data remain available according to their stored state.
+Start ZeroBeat before running the benchmark script.
 
-Data is stored at `$XDG_DATA_HOME/zerobeat`, or
-`$HOME/.local/share/zerobeat` when `XDG_DATA_HOME` is unset. This includes the
-local database, downloads, lyrics cache, and `device.identity`. The daemon
-socket is under `$XDG_RUNTIME_DIR/zerobeat`; without that variable the fallback
-is `/tmp/zerobeat-<uid>`. Data and runtime directories are private and checked
-for ownership and symlinks.
-
-## Security and troubleshooting
-
-The client creates a per-device signing identity with private file permissions;
-API requests are signed and no API secret is embedded in the binaries or
-README. The installers verify checksums, restrict archive contents, validate
-platform binaries and dependencies, reject unsafe paths, and record a manifest.
-
-- `zerobeat-cli: command not found`: run `export PATH="$HOME/.local/bin:$PATH"`
-  or invoke the absolute path under your chosen prefix.
-- Native library errors: install the dependencies above, then run `ldd
-  target/release/zerobeat-cli` and `ldd target/release/zerobeatd`; neither should
-  report `not found`.
-- No audio: check that an ALSA, PulseAudio, or PipeWire session is available
-  for the current user and that output is not muted.
-- Search or stream errors: confirm network access and inspect
-  `ZEROBEAT_API_URL`. The daemon is started by the TUI; it should not need to
-  be launched manually.
-- Windows `zerobeat-cli.exe: command not found`: open a new terminal after
-  installation, or invoke the executable from the selected prefix.
-- Windows audio errors: confirm that a Windows audio output device is enabled
-  and available to the current user.
-
-## Benchmarking
-
-`scripts/benchmark.sh` is read-only. It measures already-running processes via
-`/proc`, never launches or signals them, and never changes playback or state.
-By default it selects exactly one owned `zerobeat-cli` TUI and one owned
-`zerobeatd`. If multiple daemons exist, it selects only the daemon whose
-parent is that TUI; ambiguous or missing pairs fail with an explicit-PID
-instruction. Use exactly two `--pid PID` options to select one process of
-each role and avoid stale-process ambiguity.
-
-Idle measurement: leave the player open with no track playing.
+Idle measurement:
 
 ```bash
 scripts/benchmark.sh --duration 30 --interval 1
 ```
 
-Muted playback measurement: start a track, press `m`, and run this in another
-terminal:
+Playback measurement:
 
 ```bash
 scripts/benchmark.sh --duration 60 --interval 1
 ```
 
-Explicit pair selection:
+For explicit process selection:
 
 ```bash
-tui_pid="<TUI_PID>"
-daemon_pid="<DAEMON_PID>"
 scripts/benchmark.sh --duration 60 --interval 1 \
   --pid "$tui_pid" \
   --pid "$daemon_pid"
 ```
 
-Replace the placeholders with the owned `zerobeat-cli` and `zerobeatd` PIDs.
+Set `tui_pid` and `daemon_pid` to the process IDs of
+your running ZeroBeat interface and daemon.
 
-The report includes distro, kernel, CPU, PIDs, samples, combined mean/peak
-RSS, overall mean CPU, and peak interval CPU. CPU uses `100% = one core`.
+The Linux benchmark script observes existing processes
+through `/proc`. It does not start, terminate, or
+modify playback processes.
 
-Reference measurement (2026-08-25): release binaries built with
-`cargo build --workspace --release --locked`, a fresh state in temporary XDG
-data/runtime directories, and an 80x24 terminal on Arch Linux, kernel
-`7.0.11-zen1-1-zen`, Intel i5-12450H (12 online CPUs). The figures below are a
-single-machine reference, not a guarantee; hardware, terminal, audio backend,
-and network conditions change results. The muted-playback run selected
-“Lantas” by Juicy Luicy from network search, muted before play, and began
-sampling after `PLAYING` while network streaming/cache was active.
+## Build from Source
 
-| Scenario (requested / actual) | Combined mean RSS | Combined peak RSS | Overall mean CPU | Peak interval CPU |
-| --- | ---: | ---: | ---: | ---: |
-| Idle (30 s / 31.030 s) | 37.2 MiB | 37.2 MiB | 1.7% | 2.9% |
-| Muted playback (60 s / 61.830 s) | 49.9 MiB | 59.2 MiB | 3.2% | 6.8% |
+### Requirements
+
+- Rust toolchain 1.96.0
+- C++20-compatible compiler
+- pkg-config
+- SQLite development libraries
+- curl development libraries
+- FFmpeg development libraries
+- Supported native audio libraries
+
+<details>
+<summary>Debian / Ubuntu</summary>
+
+```bash
+sudo apt-get update
+
+sudo apt-get install --yes \
+  build-essential pkg-config curl \
+  libsqlite3-dev libcurl4-openssl-dev \
+  libavformat-dev libavcodec-dev \
+  libavutil-dev libswresample-dev \
+  libasound2-dev libpulse-dev libpipewire-0.3-dev
+```
+
+</details>
+
+<details>
+<summary>Arch Linux</summary>
+
+```bash
+sudo pacman -S --needed \
+  base-devel pkgconf curl sqlite ffmpeg \
+  alsa-lib libpulse pipewire
+```
+
+</details>
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Finsiii/ZeroBeat-CLI.git
+cd ZeroBeat-CLI
+```
+
+Install the pinned Rust toolchain:
+
+```bash
+rustup toolchain install 1.96.0 --profile minimal
+rustup component add --toolchain 1.96.0 rustfmt clippy
+```
+
+Build the workspace:
+
+```bash
+cargo +1.96.0 build --workspace --release --locked
+```
+
+Install both binaries on Linux:
+
+```bash
+install -Dm755 target/release/zerobeat-cli \
+  "$HOME/.local/bin/zerobeat-cli"
+
+install -Dm755 target/release/zerobeatd \
+  "$HOME/.local/bin/zerobeatd"
+```
+
+Launch ZeroBeat:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+zerobeat-cli
+```
+
+## Configuration
+
+ZeroBeat works in Guest mode without requiring
+account registration or authentication.
+
+| Environment variable | Purpose |
+| :--- | :--- |
+| `ZEROBEAT_API_URL` | Override the music API endpoint |
+| `XDG_DATA_HOME` | Customize persistent data location on Linux |
+| `XDG_RUNTIME_DIR` | Customize runtime directory on Linux |
+| `PREFIX` | Customize Linux installation destination |
+| `VERSION` | Select a specific installer release |
+
+Default API endpoint:
+
+```text
+https://api.zerobits.tech/music
+```
+
+Custom endpoint:
+
+```bash
+export ZEROBEAT_API_URL="https://api.zerobits.tech/music"
+zerobeat-cli
+```
+
+### Local Storage
+
+On Linux, persistent application data is stored under:
+
+```text
+$XDG_DATA_HOME/zerobeat
+```
+
+Default fallback:
+
+```text
+~/.local/share/zerobeat/
+```
+
+Local state includes:
+
+- Music library database
+- Downloaded tracks
+- Cached lyrics
+- Device signing identity
+
+Runtime communication uses a private directory under
+`$XDG_RUNTIME_DIR/zerobeat`, with a per-user temporary
+directory as its fallback.
+
+Uncached catalog searches and network streaming
+require an active internet connection.
+
+## Security & Privacy
+
+ZeroBeat uses a per-device signing identity for API
+communication rather than embedding a shared API
+secret in distributed binaries.
+
+The official installers incorporate:
+
+- SHA-256 archive verification.
+- Platform and dependency validation.
+- Archive content restrictions.
+- User-owned installation directories.
+- Installation manifests.
+- Protection against unsafe paths and symlinks.
+
+Linux updates verify existing installation files
+before replacement and support rollback if the paired
+binary update fails.
+
+ZeroBeat is currently designed around local Guest
+sessions. Account synchronization is not included.
+
+## Updates & Uninstallation
+
+### Update
+
+Run the official installer again to update an
+existing installer-managed installation.
+
+To select a specific Linux release:
+
+```bash
+VERSION=vX.Y.Z sh ./install.sh
+```
+
+Replace `vX.Y.Z` with an available release tag.
+
+### Uninstall
+
+Linux:
+
+```bash
+PREFIX="$HOME/.local" sh ./install.sh --uninstall
+```
+
+Windows:
+
+```powershell
+.\install.ps1 -Uninstall `
+  -Prefix "$env:LOCALAPPDATA\Programs\ZeroBeat"
+```
+
+Download the corresponding installer locally before
+running these commands.
+
+Uninstallation preserves your library, downloads,
+device identity, and other persistent user data.
+
+## Troubleshooting
+
+<details>
+<summary>ZeroBeat command not found</summary>
+
+Ensure the installation directory is included in PATH.
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+On Windows, open a new terminal after installation.
+
+</details>
+
+<details>
+<summary>Missing native libraries</summary>
+
+Check the installed Linux binaries:
+
+```bash
+ldd "$HOME/.local/bin/zerobeat-cli"
+ldd "$HOME/.local/bin/zerobeatd"
+```
+
+Install the required runtime libraries if any
+dependency is reported as missing.
+
+</details>
+
+<details>
+<summary>No audio output</summary>
+
+Check the system audio device, volume, and mute state.
+
+On Linux, ensure that an appropriate ALSA, PulseAudio,
+or PipeWire audio session is available.
+
+On Windows, verify that an audio output device is
+enabled for the current user.
+
+</details>
+
+<details>
+<summary>Search or streaming does not work</summary>
+
+Verify your network connection and configured API URL.
+
+The daemon is launched by the terminal interface and
+normally does not require manual startup.
+
+</details>
+
+## Frequently Asked Questions
+
+**Do I need an account?**
+
+No. ZeroBeat CLI supports local Guest mode.
+
+**Can I listen offline?**
+
+Downloaded tracks and cached local content remain
+available according to their stored state.
+
+**Does ZeroBeat support Native DJ?**
+
+The Native DJ experience belongs to the ZeroBeat
+Android application. The CLI focuses on lightweight
+native playback and crossfade.
+
+**Does ZeroBeat run on macOS?**
+
+macOS is not currently an official release target.
+
+**Does installation require root access?**
+
+The application installer does not require root.
+Installing missing system libraries may require it.
+
+## Contributing
+
+Contributions, bug reports, and suggestions are welcome.
+
+- [Report an issue](https://github.com/Finsiii/ZeroBeat-CLI/issues)
+- [Submit a pull request](https://github.com/Finsiii/ZeroBeat-CLI/pulls)
+
+Before submitting changes, check the Rust workspace:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked
+cargo test --workspace --locked
+```
 
 ## License
 
-Mozilla Public License 2.0. See [LICENSE](LICENSE).
+ZeroBeat CLI is distributed under the
+**Mozilla Public License 2.0**.
+
+See [LICENSE](LICENSE) for the complete license terms.
+
+---
+
+<div align="center">
+
+**Z E R O B E A T**
+
+Less interface. More music.
+
+<br/>
+
+[Website](https://music.zerobits.tech) ·
+[Releases](https://github.com/Finsiii/ZeroBeat-CLI/releases) ·
+[Issues](https://github.com/Finsiii/ZeroBeat-CLI/issues) ·
+[Developer](https://github.com/Finsiii)
+
+<br/>
+
+<sub>Built for the terminal. Designed for the listener.</sub>
+
+<br/><br/>
+
+[![Star ZeroBeat](https://img.shields.io/badge/★_Star_this_project-181717?style=for-the-badge)](https://github.com/Finsiii/ZeroBeat-CLI)
+
+</div>
