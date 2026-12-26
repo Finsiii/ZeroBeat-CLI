@@ -12,6 +12,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  ARCH_FFMPEG8_IMAGE: 'archlinux:base-devel-20260517.0.530531@sha256:6db772fd1dd128b9cf7b7231ca5284af70879596fe4ec754c911cfc4ac30d5eb'
+  ARCH_FFMPEG9_IMAGE: 'archlinux:base-devel-20260823.0.578598@sha256:68bfc3b0d277b08a99101dc9b94aaa03e5ae70cf1b4fb965c03b2b87b915760d'
   DEBIAN12_IMAGE: 'debian:12.12@sha256:c66c66fac809bfb56a8001b12f08181a49b6db832d2c8ddabe22b6374264055f'
   DEBIAN13_IMAGE: 'debian:13.1@sha256:01a723bf5bfb21b9dda0c9a33e0538106e4d02cce8f557e118dd61259553d598'
   DEBIAN12_ARM64_IMAGE: 'debian:12.12@sha256:c66c66fac809bfb56a8001b12f08181a49b6db832d2c8ddabe22b6374264055f'
@@ -97,13 +99,14 @@ jobs:
           mkdir -p "$arch_dist"
           build_arch() {
             snapshot=$1
-            archive=$2
+            image=$2
+            archive=$3
             docker run --rm \
               --env ARCH_SNAPSHOT="$snapshot" \
               --env ARCHIVE_NAME="$archive" \
               --volume "$GITHUB_WORKSPACE:/src:ro" \
               --volume "$arch_dist:/out" \
-              archlinux:base-devel \
+              "$image" \
               bash -euxo pipefail -c '
               if [ -n "$ARCH_SNAPSHOT" ]; then
                 printf "Server = https://archive.archlinux.org/repos/%s/\$repo/os/\$arch\n" \
@@ -145,8 +148,9 @@ jobs:
               test ! -e "$install_prefix/bin/zerobeatd"
             '
           }
-          build_arch 2026/05/23 zerobeat-linux-arch-ffmpeg8-x86_64.tar.gz
-          build_arch 2026/08/24 zerobeat-linux-arch-ffmpeg9-x86_64.tar.gz
+          # Use a base image from before its package snapshot so pacman can upgrade it.
+          build_arch 2026/05/23 "$ARCH_FFMPEG8_IMAGE" zerobeat-linux-arch-ffmpeg8-x86_64.tar.gz
+          build_arch 2026/08/24 "$ARCH_FFMPEG9_IMAGE" zerobeat-linux-arch-ffmpeg9-x86_64.tar.gz
           echo "ffmpeg8_archive=$arch_dist/zerobeat-linux-arch-ffmpeg8-x86_64.tar.gz" >> "$GITHUB_OUTPUT"
           echo "ffmpeg8_checksum=$arch_dist/zerobeat-linux-arch-ffmpeg8-x86_64.tar.gz.sha256" >> "$GITHUB_OUTPUT"
           echo "ffmpeg9_archive=$arch_dist/zerobeat-linux-arch-ffmpeg9-x86_64.tar.gz" >> "$GITHUB_OUTPUT"
