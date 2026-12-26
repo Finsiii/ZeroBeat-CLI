@@ -57,6 +57,7 @@ struct PlaybackCoordinator {
     auto_advance_marker: Arc<StdMutex<Option<AutoAdvanceMarker>>>,
     queue_mutation: Arc<Mutex<()>>,
     stream_cache: Arc<StreamCache>,
+    stream_recovery_used: Arc<AtomicBool>,
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     cancellation: Option<CancellationController>,
 }
@@ -204,6 +205,7 @@ impl DaemonServer {
                 auto_advance_marker: Arc::new(StdMutex::new(None)),
                 queue_mutation: Arc::new(Mutex::new(())),
                 stream_cache: Arc::new(StreamCache::new()),
+                stream_recovery_used: Arc::new(AtomicBool::new(false)),
                 #[cfg(any(target_os = "linux", target_os = "windows"))]
                 cancellation,
             },
@@ -682,7 +684,35 @@ async fn apply_command(
             (snapshot_event(snapshot.clone()), false)
         }
         ClientCommand::TogglePlayback => {
-            let current = state.lock().await.playback.status;
+            let mut snapshot = state.lock().await;
+            let current = snapshot.playback.status;
+            if current == PlaybackStatus::Failed {
+                if let Some(track) = snapshot.playback.current.clone() {
+                    let position = snapshot.playback.position_ms;
+                    let request_id = prepare_track(
+                        &mut snapshot,
+                        playback_generation,
+                        &playback.pending_transition,
+                        &track,
+                    );
+                    snapshot.playback.status = PlaybackStatus::Buffering;
+                    snapshot.playback.error = None;
+                    let event = snapshot_event(snapshot.clone());
+                    drop(snapshot);
+                    spawn_playback(
+                        track,
+                        request_id,
+                        playback.clone(),
+                        Arc::clone(catalog),
+                        Arc::clone(audio),
+                        Arc::clone(storage),
+                        PlaybackStart::Recover(position),
+                        None,
+                    );
+                    return (event, false);
+                }
+            }
+            drop(snapshot);
             let result = match current {
                 PlaybackStatus::Playing => {
                     run_audio(Arc::clone(audio), |audio| audio.pause()).await
@@ -1432,13 +1462,16 @@ fn spawn_playback(
 ) {
     tokio::spawn(async move {
         let state = &playback.state;
-        spawn_prewarm(
-            playback.clone(),
-            Arc::clone(&catalog),
-            Arc::clone(&storage),
-            &track,
-            queue_session.as_ref(),
-        );
+        let recovering = matches!(start, PlaybackStart::Recover(_));
+        if !recovering {
+            spawn_prewarm(
+                playback.clone(),
+                Arc::clone(&catalog),
+                Arc::clone(&storage),
+                &track,
+                queue_session.as_ref(),
+            );
+        }
         let local_path = storage.lock().ok().and_then(|database| {
             database
                 .download(&track.id)
@@ -1451,19 +1484,31 @@ fn spawn_playback(
                         .filter(|path| Path::new(path).is_file())
                 })
         });
-        let stream = if let Some(path) = local_path {
-            ResolvedStream::new(path)
+        let remote_stream = local_path.is_none();
+        let resolved = if let Some(path) = local_path {
+            Ok(ResolvedStream::new(path))
+        } else if recovering {
+            playback
+                .stream_cache
+                .refresh(catalog.as_ref(), &track.id, AudioQuality::Automatic)
+                .await
         } else {
-            match playback
+            playback
                 .stream_cache
                 .resolve(catalog.as_ref(), &track.id, AudioQuality::Automatic)
                 .await
-            {
-                Ok(stream) => stream,
-                Err(error) => {
-                    finish_playback_error(&playback, request_id, error.to_string()).await;
-                    return;
-                }
+        };
+        let stream = match resolved {
+            Ok(stream) => stream,
+            Err(error) => {
+                finish_playback_error(
+                    &playback,
+                    request_id,
+                    &track,
+                    format!("stream resolution: {error}"),
+                )
+                .await;
+                return;
             }
         };
         {
@@ -1476,53 +1521,55 @@ fn spawn_playback(
                 snapshot.playback.status = PlaybackStatus::Buffering;
             }
         }
-        let mut source = StreamSource::new(stream.url);
-        source.headers = stream.headers;
-        let operation_generation = Arc::clone(&playback.generation);
-        let result = run_playback_audio(
-            audio,
-            Arc::clone(&playback.generation),
-            request_id,
-            move |audio| match start {
-                PlaybackStart::Replace => {
-                    if operation_generation.load(Ordering::Acquire) != request_id {
-                        return Ok(());
+        let mut result =
+            open_playback_stream(&playback, Arc::clone(&audio), request_id, stream, start).await;
+        if remote_stream && !recovering && playback.generation.load(Ordering::Acquire) == request_id
+        {
+            let source_failed = match &result {
+                PlaybackRun::Completed(Err(error)) => is_stream_read_error(error),
+                PlaybackRun::Completed(Ok(observation)) if observation.failed => observation
+                    .last_error
+                    .as_deref()
+                    .is_some_and(is_stream_read_error),
+                _ => false,
+            };
+            if source_failed {
+                match playback
+                    .stream_cache
+                    .refresh(catalog.as_ref(), &track.id, AudioQuality::Automatic)
+                    .await
+                {
+                    Ok(fresh) => {
+                        result =
+                            open_playback_stream(&playback, audio, request_id, fresh, start).await
                     }
-                    audio.stop()?;
-                    audio.load(&source)?;
-                    if operation_generation.load(Ordering::Acquire) != request_id {
-                        return audio.stop();
+                    Err(error) => {
+                        result = PlaybackRun::Completed(Err(format!("stream refresh: {error}")))
                     }
-                    audio.play()?;
-                    if operation_generation.load(Ordering::Acquire) != request_id {
-                        return audio.stop();
-                    }
-                    Ok(())
                 }
-                PlaybackStart::Crossfade(duration) => {
-                    audio.transition_to_guarded(&source, duration, &|| {
-                        operation_generation.load(Ordering::Acquire) == request_id
-                    })
-                }
-            },
-        )
-        .await;
+            }
+        }
         let mut snapshot = state.lock().await;
         if snapshot.playback.request_id != request_id {
             clear_pending_transition(&playback, request_id);
             return;
         }
         match result {
-            PlaybackRun::Completed(Ok(observation)) => {
+            PlaybackRun::Completed(Ok(observation)) if !observation.failed => {
                 if let Some(session) = queue_session.as_ref() {
                     project_queue_for(&playback, &mut snapshot, session);
                 }
                 commit_playback_success(&mut snapshot, &track, Some(observation));
-                if let Ok(database) = storage.lock()
-                    && database.record_play(&track, unix_time()).is_ok()
-                    && let Ok(library) = library_snapshot(&database)
-                {
-                    snapshot.library = library;
+                if !recovering {
+                    playback
+                        .stream_recovery_used
+                        .store(false, Ordering::Release);
+                    if let Ok(database) = storage.lock()
+                        && database.record_play(&track, unix_time()).is_ok()
+                        && let Ok(library) = library_snapshot(&database)
+                    {
+                        snapshot.library = library;
+                    }
                 }
                 if snapshot.lyrics.track_id.as_deref() != Some(track.id.as_str()) {
                     snapshot.lyrics.track_id = Some(track.id.clone());
@@ -1537,13 +1584,84 @@ fn spawn_playback(
                 }
                 clear_pending_transition(&playback, request_id);
             }
-            PlaybackRun::Completed(Err(error)) => {
+            PlaybackRun::Completed(result) => {
+                let error = match result {
+                    Ok(observation) => observation
+                        .last_error
+                        .unwrap_or_else(|| "audio backend failed".into()),
+                    Err(error) => error,
+                };
+                if matches!(start, PlaybackStart::Replace) {
+                    commit_playback_current(&mut snapshot, &track);
+                    clear_stale_playback_telemetry(&mut snapshot, track.duration_ms);
+                    snapshot.playback.status = PlaybackStatus::Failed;
+                } else if recovering {
+                    snapshot.playback.status = PlaybackStatus::Failed;
+                }
                 set_playback_error(&mut snapshot, error);
                 clear_pending_transition(&playback, request_id);
             }
             PlaybackRun::Stale => clear_pending_transition(&playback, request_id),
         }
     });
+}
+
+fn is_stream_read_error(error: &str) -> bool {
+    !error.contains("HTTP status 429")
+        && !error.contains("HTTP status 451")
+        && [
+            "avformat_open_input",
+            "avformat_find_stream_info",
+            "av_read_frame",
+            "Input/output error",
+            "Content-Range",
+        ]
+        .iter()
+        .any(|needle| error.contains(needle))
+}
+
+async fn open_playback_stream(
+    playback: &PlaybackCoordinator,
+    audio: SharedAudio,
+    request_id: u64,
+    stream: ResolvedStream,
+    start: PlaybackStart,
+) -> PlaybackRun {
+    let mut source = StreamSource::new(stream.url);
+    source.headers = stream.headers;
+    let generation = Arc::clone(&playback.generation);
+    run_playback_audio(audio, Arc::clone(&generation), request_id, move |audio| {
+        let current = || generation.load(Ordering::Acquire) == request_id;
+        match start {
+            PlaybackStart::Replace | PlaybackStart::Recover(_) => {
+                if !current() {
+                    return Ok(());
+                }
+                audio.stop()?;
+                audio.load(&source)?;
+                if !current() {
+                    return audio.stop();
+                }
+                if let PlaybackStart::Recover(position) = start
+                    && position > 0
+                {
+                    audio.seek(position)?;
+                }
+                if !current() {
+                    return audio.stop();
+                }
+                audio.play()?;
+                if !current() {
+                    return audio.stop();
+                }
+                Ok(())
+            }
+            PlaybackStart::Crossfade(duration) => {
+                audio.transition_to_guarded(&source, duration, &current)
+            }
+        }
+    })
+    .await
 }
 
 fn spawn_prewarm(
@@ -1652,6 +1770,7 @@ fn spawn_lyrics(
 #[derive(Clone, Copy)]
 enum PlaybackStart {
     Replace,
+    Recover(u64),
     Crossfade(Duration),
 }
 
@@ -1706,9 +1825,20 @@ async fn run_playback_audio(
     }
 }
 
-async fn finish_playback_error(playback: &PlaybackCoordinator, request_id: u64, error: String) {
+async fn finish_playback_error(
+    playback: &PlaybackCoordinator,
+    request_id: u64,
+    track: &Track,
+    error: String,
+) {
     let mut snapshot = playback.state.lock().await;
     if snapshot.playback.request_id == request_id {
+        if snapshot.playback.current.is_none()
+            || snapshot.playback.status == PlaybackStatus::Buffering
+        {
+            snapshot.playback.status = PlaybackStatus::Failed;
+            snapshot.playback.current = Some(track.clone());
+        }
         set_playback_error(&mut snapshot, error);
         clear_pending_transition(playback, request_id);
     }
@@ -1734,6 +1864,43 @@ async fn refresh_playback_telemetry(
     };
     if observation.failed {
         let mut snapshot = state.lock().await;
+        if transition_pending(playback) {
+            return;
+        }
+        let can_recover = snapshot.playback.status == PlaybackStatus::Playing
+            && observation
+                .last_error
+                .as_deref()
+                .is_some_and(is_stream_read_error);
+        if can_recover
+            && let Some(track) = snapshot.playback.current.clone()
+            && !playback.stream_recovery_used.swap(true, Ordering::AcqRel)
+        {
+            let position = observation
+                .telemetry
+                .position_ms
+                .max(snapshot.playback.position_ms);
+            let request_id = prepare_track(
+                &mut snapshot,
+                &playback.generation,
+                &playback.pending_transition,
+                &track,
+            );
+            snapshot.playback.status = PlaybackStatus::Buffering;
+            snapshot.playback.position_ms = position;
+            drop(snapshot);
+            spawn_playback(
+                track,
+                request_id,
+                playback.clone(),
+                Arc::clone(catalog),
+                Arc::clone(audio),
+                Arc::clone(storage),
+                PlaybackStart::Recover(position),
+                None,
+            );
+            return;
+        }
         commit_playback_observation(&mut snapshot, observation);
         return;
     }
@@ -2235,6 +2402,7 @@ mod tests {
             auto_advance_marker: Arc::new(StdMutex::new(None)),
             queue_mutation: Arc::new(Mutex::new(())),
             stream_cache: Arc::new(StreamCache::new()),
+            stream_recovery_used: Arc::new(AtomicBool::new(false)),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             cancellation: None,
         };
@@ -2443,6 +2611,7 @@ mod tests {
             auto_advance_marker: Arc::new(StdMutex::new(None)),
             queue_mutation: Arc::new(Mutex::new(())),
             stream_cache: Arc::new(StreamCache::new()),
+            stream_recovery_used: Arc::new(AtomicBool::new(false)),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             cancellation: None,
         };
@@ -2471,6 +2640,7 @@ mod tests {
             auto_advance_marker: Arc::new(StdMutex::new(None)),
             queue_mutation: Arc::new(Mutex::new(())),
             stream_cache: Arc::new(StreamCache::new()),
+            stream_recovery_used: Arc::new(AtomicBool::new(false)),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             cancellation: None,
         };
@@ -2521,6 +2691,7 @@ mod tests {
             auto_advance_marker: Arc::new(StdMutex::new(None)),
             queue_mutation: Arc::new(Mutex::new(())),
             stream_cache: Arc::new(StreamCache::new()),
+            stream_recovery_used: Arc::new(AtomicBool::new(false)),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             cancellation: None,
         };

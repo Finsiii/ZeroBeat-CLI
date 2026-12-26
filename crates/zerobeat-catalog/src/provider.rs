@@ -15,6 +15,14 @@ pub trait MusicCatalog: Send + Sync {
         quality: AudioQuality,
     ) -> CatalogFuture<'_, ResolvedStream>;
 
+    fn refresh_stream(
+        &self,
+        track_id: &str,
+        quality: AudioQuality,
+    ) -> CatalogFuture<'_, ResolvedStream> {
+        self.resolve_stream(track_id, quality)
+    }
+
     fn lyrics(&self, _track: &Track) -> CatalogFuture<'_, Option<Lyrics>> {
         Box::pin(async { Ok(None) })
     }

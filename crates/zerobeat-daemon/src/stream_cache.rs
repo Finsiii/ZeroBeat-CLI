@@ -134,6 +134,22 @@ impl StreamCache {
         }
     }
 
+    pub(crate) async fn refresh(
+        &self,
+        catalog: &dyn MusicCatalog,
+        track_id: &str,
+        quality: AudioQuality,
+    ) -> Result<ResolvedStream, CatalogError> {
+        let key = Key {
+            track_id: track_id.to_owned(),
+            quality,
+        };
+        self.entries.lock().await.remove(&key);
+        let stream = catalog.refresh_stream(track_id, quality).await?;
+        self.insert(key, stream.clone()).await;
+        Ok(stream)
+    }
+
     pub(crate) async fn resolve(
         self: &Arc<Self>,
         catalog: &dyn MusicCatalog,

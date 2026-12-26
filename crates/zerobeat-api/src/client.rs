@@ -95,12 +95,16 @@ impl ApiClient {
         &self,
         track_id: &str,
         quality: AudioQuality,
+        force_refresh: bool,
     ) -> Result<ResolvedStream, ApiError> {
         let query = {
             let mut serializer = form_urlencoded::Serializer::new(String::new());
             serializer.append_pair("video_id", track_id);
             if quality == AudioQuality::DataSaver {
                 serializer.append_pair("quality", "low");
+            }
+            if force_refresh {
+                serializer.append_pair("force_refresh", "true");
             }
             serializer.finish()
         };
@@ -355,7 +359,20 @@ impl MusicCatalog for ApiClient {
     ) -> CatalogFuture<'_, ResolvedStream> {
         let track_id = track_id.to_owned();
         Box::pin(async move {
-            self.resolve(&track_id, quality)
+            self.resolve(&track_id, quality, false)
+                .await
+                .map_err(catalog_error)
+        })
+    }
+
+    fn refresh_stream(
+        &self,
+        track_id: &str,
+        quality: AudioQuality,
+    ) -> CatalogFuture<'_, ResolvedStream> {
+        let track_id = track_id.to_owned();
+        Box::pin(async move {
+            self.resolve(&track_id, quality, true)
                 .await
                 .map_err(catalog_error)
         })

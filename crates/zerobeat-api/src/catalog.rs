@@ -55,6 +55,21 @@ impl MusicCatalog for ApiCatalog {
         })
     }
 
+    fn refresh_stream(
+        &self,
+        track_id: &str,
+        quality: AudioQuality,
+    ) -> CatalogFuture<'_, ResolvedStream> {
+        let track_id = track_id.to_owned();
+        Box::pin(async move {
+            self.client()
+                .await
+                .map_err(catalog_error)?
+                .refresh_stream(&track_id, quality)
+                .await
+        })
+    }
+
     fn lyrics(&self, track: &Track) -> CatalogFuture<'_, Option<Lyrics>> {
         let track = track.clone();
         Box::pin(async move {
