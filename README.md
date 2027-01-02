@@ -26,7 +26,7 @@ Built for people who prefer keyboards over clicks.
 
 <br/>
 
-[Website](https://music.zerobits.tech) ·
+[Website](https://music.zerobits.id) ·
 [Download](https://github.com/Finsiii/ZeroBeat-CLI/releases/latest) ·
 [Installation](#installation) ·
 [Keybindings](#keybindings) ·
@@ -576,13 +576,13 @@ account registration or authentication.
 Default API endpoint:
 
 ```text
-https://api.zerobits.tech/music
+https://api.zerobits.id/music
 ```
 
 Custom endpoint:
 
 ```bash
-export ZEROBEAT_API_URL="https://api.zerobits.tech/music"
+export ZEROBEAT_API_URL="https://api.zerobits.id/music"
 zerobeat-cli
 ```
 
@@ -783,7 +783,7 @@ Less interface. More music.
 
 <br/>
 
-[Website](https://music.zerobits.tech) ·
+[Website](https://music.zerobits.id) ·
 [Releases](https://github.com/Finsiii/ZeroBeat-CLI/releases) ·
 [Issues](https://github.com/Finsiii/ZeroBeat-CLI/issues) ·
 [Developer](https://github.com/Finsiii)

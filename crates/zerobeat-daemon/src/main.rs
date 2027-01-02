@@ -9,7 +9,7 @@ use zerobeat_runtime::prepare_runtime_dir;
 use zerobeat_runtime::{current_data_dir, prepare_data_dir, socket_path};
 use zerobeat_storage::Database;
 
-const DEFAULT_API_URL: &str = "https://api.zerobits.tech/music";
+const DEFAULT_API_URL: &str = "https://api.zerobits.id/music";
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {

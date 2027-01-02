@@ -45,7 +45,7 @@ fn v5_request_signature_binds_every_canonical_field() {
     let mut identity = DeviceIdentity::generate("cli/0.1.0+1").unwrap();
     identity.bind_credential("device-123", 1);
     let request = RequestToSign::get(
-        "api.zerobits.tech",
+        "api.zerobits.id",
         "/music/v1/app/search/songs",
         "q=tampar&limit=20",
     );
